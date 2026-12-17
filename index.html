@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>진짜 가격표 (True Price KR) — 공산품 환경 비용 포함 가격 계산기</title>
+  <meta name="description" content="공산품의 판매가에 제조 탄소비용과 재활용·폐기 처리비용을 합산한 진짜 가격(True Price)을 바코드 스캔과 비교 시뮬레이터로 확인해 보세요." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-badge">TRUE PRICE KR</span>
+        <h1>진짜 가격표</h1>
+        <p class="brand-sub">판매가 + 제조 탄소비용 + 재활용·폐기 처리비용</p>
+      </div>
+      <div class="carbon-control" aria-label="탄소 가격 기준 설정">
+        <div class="carbon-control-top">
+          <span class="carbon-label">탄소 가격 기준</span>
+          <strong id="carbon-price-display" class="mono">260,000원 / tCO₂e</strong>
+        </div>
+        <div class="preset-pills" id="carbon-presets" role="group" aria-label="탄소 단가 프리셋"></div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tab-nav" aria-label="주요 기능 메뉴">
+    <div class="container tab-nav-inner">
+      <button class="tab-btn active" data-tab="scan" type="button">
+        <span class="tab-icon">📷</span> 바코드 스캔
+      </button>
+      <button class="tab-btn" data-tab="compare" type="button">
+        <span class="tab-icon">⚖️</span> 제품 맞대결 비교
+      </button>
+      <button class="tab-btn" data-tab="calculator" type="button">
+        <span class="tab-icon">🧮</span> 직접 계산기
+      </button>
+    </div>
+  </nav>
+
+  <main class="container main-content">
+    <!-- TAB 1: BARCODE SCAN -->
+    <section id="tab-scan" class="tab-panel active">
+      <div class="split-layout">
+        <div class="panel-card scanner-card">
+          <div class="card-header">
+            <h2>바코드로 숨은 환경 비용 조회</h2>
+            <p>편의점 상품의 바코드를 찍거나 숫자를 입력하면 포장재 재질과 환경 처리 비용을 계산합니다.</p>
+          </div>
+
+          <div class="scanner-viewport-wrap">
+            <div id="barcode-reader" class="barcode-reader"></div>
+            <div id="scanner-placeholder" class="scanner-placeholder">
+              <div class="scanner-icon">▦</div>
+              <p>카메라를 켜서 제품 바코드를 비추거나<br />아래 샘플 바코드를 눌러 바로 체험해 보세요.</p>
+            </div>
+          </div>
+
+          <div class="scanner-actions">
+            <button id="btn-start-camera" class="btn btn-primary" type="button">카메라 스캔 시작</button>
+            <button id="btn-stop-camera" class="btn btn-secondary hidden" type="button">카메라 중지</button>
+            <label class="btn btn-outline file-upload-btn">
+              사진에서 바코드 읽기
+              <input id="barcode-file-input" type="file" accept="image/*" hidden />
+            </label>
+          </div>
+
+          <p id="scanner-status" class="scanner-status" role="status"></p>
+
+          <form id="manual-barcode-form" class="manual-form">
+            <input
+              id="manual-barcode-input"
+              type="text"
+              inputmode="numeric"
+              placeholder="바코드 숫자 직접 입력 (예: 8801121760123)"
+              autocomplete="off"
+            />
+            <button class="btn btn-dark" type="submit">조회</button>
+          </form>
+
+          <div class="sample-section">
+            <div class="sample-header">
+              <span>빠른 샘플 스캔 (편의점 대표 상품)</span>
+              <span class="hint">클릭 즉시 스캔 결과 반영</span>
+            </div>
+            <div id="sample-barcode-list" class="sample-grid"></div>
+          </div>
+        </div>
+
+        <div class="result-column">
+          <div id="scan-result-container" class="receipt-wrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: COMPARE -->
+    <section id="tab-compare" class="tab-panel">
+      <div class="compare-intro panel-card">
+        <div>
+          <h2>같은 편의점 커피, 용기만 다르면 ‘진짜 가격’은?</h2>
+          <p>플라스틱 컵과 캔, 페트병, 유리병의 환경 비용을 나란히 비교하고 <strong>재생 원료 비율(%)</strong>을 조절해 반전 효과를 확인해 보세요.</p>
+        </div>
+        <div id="compare-verdict" class="verdict-banner"></div>
+      </div>
+
+      <div class="compare-grid">
+        <div class="panel-card compare-slot" data-slot="left">
+          <div class="slot-controls">
+            <label class="field-label" for="compare-select-left">상품 A 선택</label>
+            <select id="compare-select-left" class="select-input"></select>
+            <div class="inline-slider">
+              <div class="slider-label-row">
+                <span>재생 원료 비율</span>
+                <strong id="compare-recycled-left-val" class="mono">5%</strong>
+              </div>
+              <input id="compare-recycled-left" type="range" min="0" max="100" step="5" value="5" />
+            </div>
+          </div>
+          <div id="compare-receipt-left"></div>
+        </div>
+
+        <div class="panel-card compare-slot" data-slot="right">
+          <div class="slot-controls">
+            <label class="field-label" for="compare-select-right">상품 B 선택</label>
+            <select id="compare-select-right" class="select-input"></select>
+            <div class="inline-slider">
+              <div class="slider-label-row">
+                <span>재생 원료 비율</span>
+                <strong id="compare-recycled-right-val" class="mono">55%</strong>
+              </div>
+              <input id="compare-recycled-right" type="range" min="0" max="100" step="5" value="55" />
+            </div>
+          </div>
+          <div id="compare-receipt-right"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CUSTOM CALCULATOR -->
+    <section id="tab-calculator" class="tab-panel">
+      <div class="split-layout">
+        <form id="custom-calc-form" class="panel-card calc-form">
+          <div class="card-header">
+            <h2>공산품 환경 비용 직접 계산기</h2>
+            <p>포장재 재질, 무게, 판매가, 재생 원료 비율을 입력해 진짜 가격을 시뮬레이션합니다.</p>
+          </div>
+
+          <div class="form-group">
+            <label class="field-label" for="calc-name">상품명</label>
+            <input id="calc-name" type="text" value="나만의 편의점 음료" />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="field-label" for="calc-price">판매가 (원)</label>
+              <input id="calc-price" type="number" min="0" step="100" value="2500" />
+            </div>
+            <div class="form-group">
+              <label class="field-label" for="calc-weight">포장재 무게 (g)</label>
+              <input id="calc-weight" type="number" min="1" max="3000" step="1" value="23" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="field-label" for="calc-material">포장재 재질</label>
+            <select id="calc-material" class="select-input"></select>
+          </div>
+
+          <div class="form-group">
+            <div class="slider-label-row">
+              <label class="field-label" for="calc-recycled">재생 원료(PCR/재생금속) 비율</label>
+              <strong id="calc-recycled-val" class="mono">5%</strong>
+            </div>
+            <input id="calc-recycled" type="range" min="0" max="100" step="5" value="5" />
+            <p class="field-hint">예: 알루미늄 캔은 재생 비율이 높을수록 제조 단계 탄소가 최대 94% 줄어듭니다.</p>
+          </div>
+
+          <div class="form-group">
+            <div class="slider-label-row">
+              <label class="field-label" for="calc-carbon-price">탄소 1톤당 단가 (원/tCO₂e)</label>
+              <strong id="calc-carbon-val" class="mono">260,000원</strong>
+            </div>
+            <input id="calc-carbon-price" type="range" min="10000" max="500000" step="5000" value="260000" />
+          </div>
+        </form>
+
+        <div class="result-column">
+          <div id="calc-result-container" class="receipt-wrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- METHODOLOGY FOOTER SECTION -->
+    <section class="methodology-card panel-card">
+      <details>
+        <summary>계산 기준 및 데이터 출처 안내 (프로토타입 모델)</summary>
+        <div class="methodology-body">
+          <p>
+            <strong>진짜 가격(True Price)</strong> = 판매가 + ① 제조·운송 탄소비용 + ② 수거·선별·EPR 처리비용 + ③ 미재활용 소각·매립 및 환경 외부비용
+          </p>
+          <ul>
+            <li><strong>제조·운송 탄소배출량:</strong> 재질별 전과정 평가(LCI) 배출계수에 신재/재생 원료 비율과 무게를 반영해 산출합니다.</li>
+            <li><strong>수거·선별·EPR 처리비용:</strong> 한국 생산자책임재활용제도(EPR) 재질별 분담금 단가와 지자체 선별·수거 비용을 반영한 추정치입니다.</li>
+            <li><strong>미재활용 외부비용:</strong> 실질 재활용률 외 나머지 비중의 소각 탄소배출, 매립 및 미세플라스틱·환경오염 사회적 비용을 반영합니다.</li>
+            <li><strong>바코드 외부 조회:</strong> 프리셋에 없는 바코드는 <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts API</a>를 실시간 조회해 포장재 태그를 자동 추정합니다.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      True Price KR Prototype · 교육 및 친환경 소비 인식 실험용 오픈소스 프로토타입
+    </div>
+  </footer>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
