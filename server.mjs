@@ -119,18 +119,25 @@ async function lookupKoreanPublicApis(barcode) {
   // 3. 공공데이터포털 HACCP 제품이미지 API
   if (DATA_GO_KR_KEY) {
     const keyParam = DATA_GO_KR_KEY.includes('%') ? DATA_GO_KR_KEY : encodeURIComponent(DATA_GO_KR_KEY);
-    const queryField = reportNo
-      ? `prdlstReportNo=${encodeURIComponent(reportNo)}`
-      : `barcode=${encodeURIComponent(barcode)}`;
-    const haccpUrl = `https://apis.data.go.kr/B553748/CertImgListServiceV3/getCertImgListServiceV3?ServiceKey=${keyParam}&returnType=json&pageNo=1&numOfRows=5&${queryField}`;
-    const haccp = await fetchJsonWithTimeout(haccpUrl);
-    const item = haccp?.body?.items?.[0]?.item || haccp?.body?.items?.[0];
-    if (item) {
-      imageUrl = item.imgurl1 || item.imgurl2 || null;
-      if (!name && item.prdlstNm) name = item.prdlstNm;
-      if (!brand && item.manufacture) brand = item.manufacture;
-      if (!category && item.prdkind) category = item.prdkind;
-      if (item.capacity) capacity = item.capacity;
+    const queries = [];
+    if (reportNo) queries.push(`prdlstReportNo=${encodeURIComponent(reportNo)}`);
+    queries.push(`barcode=${encodeURIComponent(barcode)}`);
+    if (name) queries.push(`prdlstNm=${encodeURIComponent(name)}`);
+
+    for (const queryField of queries) {
+      const haccpUrl = `https://apis.data.go.kr/B553748/CertImgListServiceV3/getCertImgListServiceV3?serviceKey=${keyParam}&ServiceKey=${keyParam}&returnType=json&pageNo=1&numOfRows=5&${queryField}`;
+      const haccp = await fetchJsonWithTimeout(haccpUrl);
+      const body = haccp?.response?.body || haccp?.body;
+      const rawItems = body?.items;
+      const first = Array.isArray(rawItems) ? rawItems[0]?.item || rawItems[0] : rawItems?.item || null;
+      if (first) {
+        imageUrl = first.imgurl1 || first.imgUrl1 || first.imgurl2 || first.metaImg || null;
+        if (!name && first.prdlstNm) name = first.prdlstNm;
+        if (!brand && first.manufacture) brand = first.manufacture;
+        if (!category && first.prdkind) category = first.prdkind;
+        if (first.capacity) capacity = first.capacity;
+        if (imageUrl || name) break;
+      }
     }
   }
 
