@@ -65,47 +65,62 @@ async function lookupKoreanPublicApis(barcode, env) {
       category = row.PRDLST_DCNM || '';
       reportNo = row.PRDLST_REPORT_NO || '';
     }
-
-    // 2. I1250: 품목제조보고 (포장재질 FRMLC_MTRQLT)
-    if (reportNo) {
-      const i1250Url = `https://openapi.foodsafetykorea.go.kr/api/${encodeURIComponent(foodsafetyKey)}/I1250/json/1/5/PRDLST_REPORT_NO=${encodeURIComponent(reportNo)}`;
-      const i1250 = await fetchJsonWithTimeout(i1250Url);
-      const reportRow = i1250?.I1250?.row?.[0];
-      if (reportRow) {
-        packagingRaw = reportRow.FRMLC_MTRQLT || '';
-        if (!name && reportRow.PRDLST_NM) name = reportRow.PRDLST_NM;
-        if (!brand && reportRow.BSSH_NM) brand = reportRow.BSSH_NM;
-      }
-    }
   }
 
-  // 3. 공공데이터포털 HACCP 제품이미지 API
-  if (dataGoKrKey) {
-    const keyParam = dataGoKrKey.includes('%') ? dataGoKrKey : encodeURIComponent(dataGoKrKey);
-    const queries = [];
-    if (reportNo) queries.push(`prdlstReportNo=${encodeURIComponent(reportNo)}`);
-    queries.push(`barcode=${encodeURIComponent(barcode)}`);
-    if (name) queries.push(`prdlstNm=${encodeURIComponent(name)}`);
+  // 2 & 3. Run I1250 (packaging) and HACCP (photo) in parallel with tight timeouts
+  const i1250Promise =
+    foodsafetyKey && reportNo
+      ? fetchJsonWithTimeout(
+          `https://openapi.foodsafetykorea.go.kr/api/${encodeURIComponent(foodsafetyKey)}/I1250/json/1/5/PRDLST_REPORT_NO=${encodeURIComponent(reportNo)}`,
+          4000
+        )
+      : Promise.resolve(null);
 
-    for (const queryField of queries) {
-      const haccpUrl = `https://apis.data.go.kr/B553748/CertImgListServiceV3/getCertImgListServiceV3?serviceKey=${keyParam}&ServiceKey=${keyParam}&returnType=json&pageNo=1&numOfRows=5&${queryField}`;
-      const haccp = await fetchJsonWithTimeout(haccpUrl);
-      const body = haccp?.response?.body || haccp?.body;
-      const rawItems = body?.items;
-      const first = Array.isArray(rawItems) ? rawItems[0]?.item || rawItems[0] : rawItems?.item || null;
-      if (first) {
-        imageUrl = first.imgurl1 || first.imgUrl1 || first.imgurl2 || first.metaImg || null;
-        if (imageUrl && imageUrl.startsWith('http://')) {
-          imageUrl = imageUrl.replace(/^http:\/\//, 'https://');
-        }
-        if (!name && first.prdlstNm) name = first.prdlstNm;
-        if (!brand && first.manufacture) brand = first.manufacture;
-        if (!category && first.prdkind) category = first.prdkind;
-        if (first.capacity) capacity = first.capacity;
-        if (imageUrl || name) break;
-      }
+    const haccpPromise = dataGoKrKey
+      ? (async () => {
+          const keyParam = dataGoKrKey.includes('%') ? dataGoKrKey : encodeURIComponent(dataGoKrKey);
+          const queries = [];
+          if (reportNo) queries.push(`prdlstReportNo=${encodeURIComponent(reportNo)}`);
+          queries.push(`barcode=${encodeURIComponent(barcode)}`);
+          if (name) queries.push(`prdlstNm=${encodeURIComponent(name)}`);
+
+          const results = await Promise.all(
+            queries.map((q) =>
+              fetchJsonWithTimeout(
+                `https://apis.data.go.kr/B553748/CertImgListServiceV3/getCertImgListServiceV3?serviceKey=${keyParam}&ServiceKey=${keyParam}&returnType=json&pageNo=1&numOfRows=3&${q}`,
+                3500
+              )
+            )
+          );
+          for (const haccp of results) {
+            const body = haccp?.response?.body || haccp?.body;
+            const rawItems = body?.items;
+            const first = Array.isArray(rawItems) ? rawItems[0]?.item || rawItems[0] : rawItems?.item || null;
+            if (first) return first;
+          }
+          return null;
+        })()
+      : Promise.resolve(null);
+
+    const [i1250, haccpItem] = await Promise.all([i1250Promise, haccpPromise]);
+
+    const reportRow = i1250?.I1250?.row?.[0];
+    if (reportRow) {
+      packagingRaw = reportRow.FRMLC_MTRQLT || '';
+      if (!name && reportRow.PRDLST_NM) name = reportRow.PRDLST_NM;
+      if (!brand && reportRow.BSSH_NM) brand = reportRow.BSSH_NM;
     }
-  }
+
+    if (haccpItem) {
+      imageUrl = haccpItem.imgurl1 || haccpItem.imgUrl1 || haccpItem.imgurl2 || haccpItem.metaImg || null;
+      if (imageUrl && imageUrl.startsWith('http://')) {
+        imageUrl = imageUrl.replace(/^http:\/\//, 'https://');
+      }
+      if (!name && haccpItem.prdlstNm) name = haccpItem.prdlstNm;
+      if (!brand && haccpItem.manufacture) brand = haccpItem.manufacture;
+      if (!category && haccpItem.prdkind) category = haccpItem.prdkind;
+      if (haccpItem.capacity) capacity = haccpItem.capacity;
+    }
 
   if (!name && !imageUrl) {
     return { found: false, source: 'korean_public_api', barcode };

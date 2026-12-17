@@ -53,7 +53,7 @@ export async function lookupProductByBarcode(rawCode, { proxyBaseUrl = '' } = {}
   try {
     const base = proxyBaseUrl.replace(/\/+$/, '');
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6500);
+    const timer = setTimeout(() => controller.abort(), 25000);
     const krRes = await fetch(`${base}/api/product/${encodeURIComponent(barcode)}`, {
       signal: controller.signal,
     });
