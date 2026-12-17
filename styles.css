@@ -61,6 +61,14 @@ body {
   flex-wrap: wrap;
 }
 
+.brand-badges-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
 .brand-badge {
   display: inline-block;
   font-size: 11px;
@@ -70,7 +78,37 @@ body {
   background: var(--primary-soft);
   padding: 3px 8px;
   border-radius: 999px;
-  margin-bottom: 4px;
+}
+
+.api-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.api-badge.connected {
+  color: var(--success);
+  background: var(--success-soft);
+  border-color: #a7f3d0;
+}
+
+.api-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #94a3b8;
+  display: inline-block;
+}
+
+.api-badge.connected .api-dot {
+  background: var(--success);
 }
 
 .brand h1 {
@@ -382,14 +420,32 @@ input:focus,
 }
 
 .sample-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   text-align: left;
   border: 1px solid var(--border);
   background: var(--surface-subtle);
   border-radius: 10px;
-  padding: 10px;
+  padding: 8px 10px;
   cursor: pointer;
   font-family: inherit;
   transition: all 0.15s ease;
+}
+
+.sample-chip-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #fff;
+  border: 1px solid var(--border);
+}
+
+.sample-chip-body {
+  min-width: 0;
+  flex: 1;
 }
 
 .sample-chip:hover {
@@ -428,6 +484,23 @@ input:focus,
   align-items: flex-start;
   gap: 12px;
   margin-bottom: 14px;
+}
+
+.receipt-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.receipt-thumb {
+  width: 62px;
+  height: 62px;
+  border-radius: 14px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
 }
 
 .receipt-title-group h3 {

@@ -1,6 +1,7 @@
 import { CARBON_PRICE_PRESETS, MATERIALS, PRESET_PRODUCTS } from './data.js';
 import { calculateTruePrice } from './engine.js';
-import { BarcodeScannerController, lookupProductByBarcode } from './scanner.js';
+import { BarcodeScannerController, checkKoreanProxyHealth, lookupProductByBarcode } from './scanner.js';
+import { getMaterialIllustrationDataUri } from './visuals.js';
 
 const state = {
   activeTab: 'scan',
@@ -53,14 +54,25 @@ function renderReceiptHtml(product, { sourceLabel = '', compact = false } = {}) 
     .map((text) => `<div class="insight-box">💡 ${escapeHtml(text)}</div>`)
     .join('');
 
+  const fallbackThumb = getMaterialIllustrationDataUri(result.material.id);
+  const thumbSrc = product.imageUrl || fallbackThumb;
+
   return `
     <article class="${compact ? '' : 'receipt-card'}">
       <div class="receipt-top">
-        <div class="receipt-title-group">
-          ${sourceLabel ? `<span class="receipt-source-badge">${escapeHtml(sourceLabel)}</span>` : ''}
-          <h3>${result.material.emoji} ${escapeHtml(product.name)}</h3>
-          <div class="receipt-barcode mono">
-            ${product.barcode ? `BARCODE ${escapeHtml(product.barcode)} · ` : ''}${escapeHtml(result.material.shortName)} (${result.weightGrams}g)
+        <div class="receipt-identity">
+          <img
+            class="receipt-thumb"
+            src="${escapeHtml(thumbSrc)}"
+            alt="${escapeHtml(product.name)}"
+            onerror="this.onerror=null;this.src='${fallbackThumb}'"
+          />
+          <div class="receipt-title-group">
+            ${sourceLabel ? `<span class="receipt-source-badge">${escapeHtml(sourceLabel)}</span>` : ''}
+            <h3>${escapeHtml(product.name)}</h3>
+            <div class="receipt-barcode mono">
+              ${product.barcode ? `BARCODE ${escapeHtml(product.barcode)} · ` : ''}${escapeHtml(result.material.shortName)} (${result.weightGrams}g)
+            </div>
           </div>
         </div>
         <span class="grade-badge grade-${result.recyclabilityGrade}">재활용 ${result.recyclabilityGrade}</span>
@@ -93,7 +105,7 @@ function renderReceiptHtml(product, { sourceLabel = '', compact = false } = {}) 
         <div class="receipt-row">
           <span>
             ② 수거·선별·EPR 처리비용
-            <span class="receipt-row-sub">국내 EPR 분담금 및 선별 인프라 추정</span>
+            <span class="receipt-row-sub">2025–26 KPRC EPR ${result.material.eprFeeKrwPerKg}원/kg · 선별 인프라</span>
           </span>
           <span class="mono">+${fmtKrw(result.eprAndCollectionCost)}</span>
         </div>
@@ -168,13 +180,16 @@ function renderCarbonPresets() {
 function renderSampleBarcodes() {
   const list = document.getElementById('sample-barcode-list');
   list.innerHTML = PRESET_PRODUCTS.map((p) => {
-    const mat = MATERIALS[p.materialId];
+    const thumb = p.imageUrl || getMaterialIllustrationDataUri(p.materialId);
     return `
       <button class="sample-chip" data-barcode="${p.barcode}" type="button">
-        <span class="sample-chip-title">${mat.emoji} ${escapeHtml(p.name)}</span>
-        <span class="sample-chip-meta">
-          <span class="mono">${p.barcode}</span>
-          <span>${fmtKrw(p.retailPrice)}</span>
+        <img class="sample-chip-thumb" src="${thumb}" alt="" />
+        <span class="sample-chip-body">
+          <span class="sample-chip-title">${escapeHtml(p.name)}</span>
+          <span class="sample-chip-meta">
+            <span class="mono">${p.barcode}</span>
+            <span>${fmtKrw(p.retailPrice)}</span>
+          </span>
         </span>
       </button>
     `;
@@ -189,6 +204,7 @@ function renderScanResult() {
   const container = document.getElementById('scan-result-container');
   const sourceLabels = {
     preset: '편의점 프리셋 DB',
+    korean_public_api: '식품안전나라 · HACCP 공공데이터',
     openfoodfacts: 'Open Food Facts 실시간 조회',
   };
   container.innerHTML = renderReceiptHtml(state.scannedProduct, {
@@ -212,11 +228,13 @@ async function handleBarcodeLookup(code) {
   if (lookup.found) {
     state.scannedProduct = lookup.product;
     state.scannedSource = lookup.source;
-    setScannerStatus(
+    const statusText =
       lookup.source === 'preset'
         ? `프리셋 상품 인식 완료: ${lookup.product.name}`
-        : `Open Food Facts에서 상품 정보를 불러왔습니다: ${lookup.product.name}`
-    );
+        : lookup.source === 'korean_public_api'
+          ? `식품안전나라·HACCP 공공데이터 조회 완료: ${lookup.product.name}`
+          : `Open Food Facts에서 상품 정보를 불러왔습니다: ${lookup.product.name}`;
+    setScannerStatus(statusText);
     renderScanResult();
   } else {
     setScannerStatus(
@@ -417,6 +435,19 @@ function init() {
   initCompareControls();
   initCalculatorControls();
   renderAll();
+
+  // Detect local/proxy Korean Public API availability
+  checkKoreanProxyHealth().then((health) => {
+    const badge = document.getElementById('api-status-badge');
+    if (!badge) return;
+    if (health.reachable && (health.foodsafetyConfigured || health.haccpConfigured)) {
+      const parts = [];
+      if (health.foodsafetyConfigured) parts.push('식품안전나라');
+      if (health.haccpConfigured) parts.push('HACCP 사진');
+      badge.classList.add('connected');
+      badge.innerHTML = `<i class="api-dot"></i> ${parts.join(' + ')} 연동됨`;
+    }
+  });
 }
 
 document.addEventListener('DOMContentLoaded', init);

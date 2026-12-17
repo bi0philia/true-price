@@ -1,14 +1,39 @@
 import { PRESET_PRODUCTS, MATERIALS } from './data.js';
-import { inferMaterialFromOpenFoodFacts } from './engine.js';
+import { inferMaterialFromOpenFoodFacts, inferMaterialFromKoreanPackaging } from './engine.js';
 
 const OFF_API_BASE = 'https://world.openfoodfacts.org/api/v2/product';
 
 /**
+ * Check whether the Korean public API proxy is reachable and configured.
+ */
+export async function checkKoreanProxyHealth(proxyBaseUrl = '') {
+  const base = proxyBaseUrl.replace(/\/+$/, '');
+  const url = `${base}/api/health`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) return { reachable: false, foodsafetyConfigured: false, haccpConfigured: false };
+    const data = await res.json();
+    return {
+      reachable: Boolean(data?.ok),
+      foodsafetyConfigured: Boolean(data?.foodsafetyConfigured),
+      haccpConfigured: Boolean(data?.haccpConfigured),
+    };
+  } catch {
+    clearTimeout(timer);
+    return { reachable: false, foodsafetyConfigured: false, haccpConfigured: false };
+  }
+}
+
+/**
  * Look up a product by barcode:
  * 1) Local Korean convenience store presets
- * 2) Open Food Facts API v2 fallback
+ * 2) Korean Public API Proxy (식품안전나라 C005/I1250 + HACCP 제품이미지) if reachable
+ * 3) Open Food Facts API v2 fallback
  */
-export async function lookupProductByBarcode(rawCode) {
+export async function lookupProductByBarcode(rawCode, { proxyBaseUrl = '' } = {}) {
   const barcode = String(rawCode || '').replace(/\s+/g, '').trim();
   if (!barcode) {
     return { found: false, source: 'empty', barcode: '' };
@@ -24,7 +49,50 @@ export async function lookupProductByBarcode(rawCode) {
     };
   }
 
-  // 2. Open Food Facts API v2 lookup
+  // 2. Korean Public API Proxy (if available)
+  try {
+    const base = proxyBaseUrl.replace(/\/+$/, '');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6500);
+    const krRes = await fetch(`${base}/api/product/${encodeURIComponent(barcode)}`, {
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    if (krRes.ok) {
+      const krData = await krRes.json();
+      if (krData?.found) {
+        const inferred = inferMaterialFromKoreanPackaging(krData.packagingRaw);
+        const mat = MATERIALS[inferred.materialId];
+        return {
+          found: true,
+          source: 'korean_public_api',
+          product: {
+            id: `kr-${barcode}`,
+            barcode,
+            name: krData.name,
+            brand: krData.brand,
+            category: krData.category,
+            retailPrice: 2000,
+            priceIsEstimated: true,
+            materialId: inferred.materialId,
+            packagingWeightGrams: inferred.packagingWeightGrams,
+            recycledRatio: mat.defaultRecycledRatio,
+            components: [
+              krData.packagingRaw
+                ? `식약처 신고 포장재질: ${krData.packagingRaw}`
+                : inferred.matchedLabel,
+            ],
+            imageUrl: krData.imageUrl || null,
+          },
+        };
+      }
+    }
+  } catch {
+    // Proxy unavailable on static hosting; fall through to Open Food Facts
+  }
+
+  // 3. Open Food Facts API v2 lookup
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 6500);
 
@@ -57,7 +125,7 @@ export async function lookupProductByBarcode(rawCode) {
         name: `${name}${qty}`,
         brand: off.brands || 'Open Food Facts 조회',
         category: '스캔 상품',
-        retailPrice: 2000, // Editable default since OFF doesn't store KRW retail prices
+        retailPrice: 2000,
         priceIsEstimated: true,
         materialId: inferred.materialId,
         packagingWeightGrams: inferred.packagingWeightGrams,
@@ -138,9 +206,7 @@ export class BarcodeScannerController {
           this.lastScanTime = now;
           this.onScan?.(decodedText);
         },
-        () => {
-          // Ignore per-frame decode misses
-        }
+        () => {}
       );
 
       this.isRunning = true;

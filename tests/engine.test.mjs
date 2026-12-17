@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateTruePrice, inferMaterialFromOpenFoodFacts } from '../src/engine.js';
+import {
+  calculateTruePrice,
+  inferMaterialFromOpenFoodFacts,
+  inferMaterialFromKoreanPackaging,
+} from '../src/engine.js';
 import { PRESET_PRODUCTS } from '../src/data.js';
 
 test('Composite plastic cup coffee has higher total environmental cost than recycled aluminum can coffee', () => {
@@ -55,4 +59,12 @@ test('Open Food Facts material inference maps common packaging tags accurately',
     inferMaterialFromOpenFoodFacts({ packaging_tags: ['en:plastic-bottle', 'en:pet'] }).materialId,
     'pet_clear'
   );
+});
+
+test('Korean FoodSafetyKorea packaging text (FRMLC_MTRQLT) maps accurately', () => {
+  assert.equal(inferMaterialFromKoreanPackaging('폴리프로필렌(PP), 알루미늄호일').materialId, 'pp_cup_composite');
+  assert.equal(inferMaterialFromKoreanPackaging('알루미늄캔').materialId, 'aluminum_can');
+  assert.equal(inferMaterialFromKoreanPackaging('폴리에틸렌테레프탈레이트(PET)').materialId, 'pet_clear');
+  assert.equal(inferMaterialFromKoreanPackaging('유리병').materialId, 'glass_bottle');
+  assert.equal(inferMaterialFromKoreanPackaging('종이팩(멸균팩), 알루미늄').materialId, 'aseptic_pack');
 });

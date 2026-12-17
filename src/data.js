@@ -1,10 +1,9 @@
 /**
  * True Price KR — Reference Environmental Parameters & Product Presets
  *
- * Note: Values are transparent educational estimates synthesized from
- * public LCA/LCI ranges (Korea LCI DB / Ecoinvent ranges), Korea EPR
- * packaging fee structures, municipal waste handling costs, and
- * international carbon pricing benchmarks.
+ * EPR rates & obligation ratios reflect 2025–2026 Korea Packaging Recycling Cooperative (KPRC) /
+ * Korea Environment Corporation (한국환경공단) published unit fee schedules (원/kg).
+ * LCI carbon intensities and waste handling externalities are transparent educational ranges.
  */
 
 export const CARBON_PRICE_PRESETS = [
@@ -43,7 +42,10 @@ export const MATERIALS = {
     incinerationCarbonKgPerKg: 2.9,
     defaultRecycledRatio: 0.05,
     effectiveRecyclingRate: 0.15,
-    eprFeeKrwPerKg: 420,
+    // 2025-2026 KPRC EPR: 복합재질 및 필름·시트형 385원/kg (의무율 0.900) + 재활용 어려움 할증 20%
+    eprFeeKrwPerKg: 385,
+    eprObligationRate: 0.900,
+    eprSurchargeMultiplier: 1.2,
     unitCollectionKrw: 45,
     unrecycledExternalityKrw: 110,
     grade: '어려움',
@@ -59,8 +61,11 @@ export const MATERIALS = {
     recycledCarbonKgPerKg: 0.65,
     incinerationCarbonKgPerKg: 0.0,
     defaultRecycledRatio: 0.55,
-    effectiveRecyclingRate: 0.80,
-    eprFeeKrwPerKg: 110,
+    effectiveRecyclingRate: 0.82,
+    // 2025-2026 KPRC EPR: 알루미늄캔(뚜껑 일체형) 149원/kg (의무율 0.819)
+    eprFeeKrwPerKg: 149,
+    eprObligationRate: 0.819,
+    eprSurchargeMultiplier: 1.0,
     unitCollectionKrw: 18,
     unrecycledExternalityKrw: 35,
     grade: '우수',
@@ -76,12 +81,15 @@ export const MATERIALS = {
     recycledCarbonKgPerKg: 0.85,
     incinerationCarbonKgPerKg: 0.0,
     defaultRecycledRatio: 0.45,
-    effectiveRecyclingRate: 0.78,
-    eprFeeKrwPerKg: 130,
+    effectiveRecyclingRate: 0.88,
+    // 2025-2026 KPRC EPR: 철캔 94원/kg (의무율 0.882)
+    eprFeeKrwPerKg: 94,
+    eprObligationRate: 0.882,
+    eprSurchargeMultiplier: 1.0,
     unitCollectionKrw: 20,
     unrecycledExternalityKrw: 30,
     grade: '우수',
-    summary: '자석 선별이 쉬워 재활용률이 높고, 신재 제조 탄소도 알루미늄보다 낮지만 무게가 다소 무겁습니다.',
+    summary: '자석 선별이 쉬워 재활용 의무율(88.2%)이 높고, 신재 제조 탄소도 알루미늄보다 낮습니다.',
   },
   pet_clear: {
     id: 'pet_clear',
@@ -93,12 +101,15 @@ export const MATERIALS = {
     recycledCarbonKgPerKg: 1.1,
     incinerationCarbonKgPerKg: 2.3,
     defaultRecycledRatio: 0.15,
-    effectiveRecyclingRate: 0.72,
-    eprFeeKrwPerKg: 210,
+    effectiveRecyclingRate: 0.79,
+    // 2025-2026 KPRC EPR: 단일 무색 PET병 156원/kg (의무율 0.790)
+    eprFeeKrwPerKg: 156,
+    eprObligationRate: 0.790,
+    eprSurchargeMultiplier: 1.0,
     unitCollectionKrw: 24,
     unrecycledExternalityKrw: 85,
     grade: '최우수',
-    summary: '단일 재질이라 선별·재활용 효율이 우수하지만, 미회수 시 플라스틱 오염 외부비용이 남습니다.',
+    summary: '단일 무색 재질이라 선별·재활용 효율이 최우수 등급이지만, 미회수 시 플라스틱 외부비용이 남습니다.',
   },
   pet_colored: {
     id: 'pet_colored',
@@ -110,12 +121,15 @@ export const MATERIALS = {
     recycledCarbonKgPerKg: 1.3,
     incinerationCarbonKgPerKg: 2.4,
     defaultRecycledRatio: 0.05,
-    effectiveRecyclingRate: 0.38,
-    eprFeeKrwPerKg: 330,
+    effectiveRecyclingRate: 0.42,
+    // 2025-2026 KPRC EPR: 단일 유색 PET병 264원/kg (의무율 0.839)
+    eprFeeKrwPerKg: 264,
+    eprObligationRate: 0.839,
+    eprSurchargeMultiplier: 1.0,
     unitCollectionKrw: 34,
     unrecycledExternalityKrw: 95,
     grade: '보통',
-    summary: '접착식 라벨이나 유색 염료 때문에 고품질 재생이 어렵고 선별·세척 비용이 늘어납니다.',
+    summary: '접착식 라벨이나 유색 염료 때문에 고품질 재생이 어렵고 EPR 단가도 무색 대비 약 1.7배 높습니다.',
   },
   glass_bottle: {
     id: 'glass_bottle',
@@ -127,12 +141,15 @@ export const MATERIALS = {
     recycledCarbonKgPerKg: 0.75,
     incinerationCarbonKgPerKg: 0.0,
     defaultRecycledRatio: 0.35,
-    effectiveRecyclingRate: 0.74,
-    eprFeeKrwPerKg: 95,
+    effectiveRecyclingRate: 0.76,
+    // 2025-2026 KPRC EPR: 유리병(뚜껑테 일체형) 44원/kg (의무율 0.758)
+    eprFeeKrwPerKg: 44,
+    eprObligationRate: 0.758,
+    eprSurchargeMultiplier: 1.0,
     unitCollectionKrw: 52,
     unrecycledExternalityKrw: 45,
     grade: '우수',
-    summary: '재질 자체는 안전하지만 무게(180~250g)가 무거워 제조·운송 에너지가 큽니다. 재사용 시 유리합니다.',
+    summary: 'kg당 EPR 단가(44원)는 낮지만 용기가 무거워(180~250g) 제조·운송 탄소와 수거 부담이 큽니다.',
   },
   aseptic_pack: {
     id: 'aseptic_pack',
@@ -144,12 +161,15 @@ export const MATERIALS = {
     recycledCarbonKgPerKg: 1.2,
     incinerationCarbonKgPerKg: 1.5,
     defaultRecycledRatio: 0.10,
-    effectiveRecyclingRate: 0.12,
-    eprFeeKrwPerKg: 310,
+    effectiveRecyclingRate: 0.15,
+    // 2025-2026 KPRC EPR: 멸균팩 669원/kg (의무율 0.146) + 재활용 어려움 할증 20%
+    eprFeeKrwPerKg: 669,
+    eprObligationRate: 0.146,
+    eprSurchargeMultiplier: 1.2,
     unitCollectionKrw: 38,
     unrecycledExternalityKrw: 80,
     grade: '어려움',
-    summary: '종이·비닐·알루미늄이 6겹으로 접합돼 일반 종이팩과 섞이면 재활용이 어렵고 국내 회수율이 낮습니다.',
+    summary: '종이·비닐·알루미늄 6겹 구조로 재활용 의무율(14.6%)이 매우 낮고 EPR 단가(669원/kg)도 높습니다.',
   },
 };
 

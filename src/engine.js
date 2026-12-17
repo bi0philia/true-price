@@ -55,9 +55,13 @@ export function calculateTruePrice(product, options = {}) {
   const manufacturingCarbonCost = Math.round(manufacturingCarbonKg * carbonPricePerKgKrw);
   const disposalCarbonCost = Math.round(disposalCarbonKg * carbonPricePerKgKrw);
 
-  const eprAndCollectionCost = Math.round(
-    weightKg * material.eprFeeKrwPerKg + material.unitCollectionKrw
-  );
+  const eprStatutoryFee =
+    weightKg *
+    material.eprFeeKrwPerKg *
+    (material.eprObligationRate ?? 1) *
+    (material.eprSurchargeMultiplier ?? 1);
+
+  const eprAndCollectionCost = Math.round(eprStatutoryFee + material.unitCollectionKrw);
 
   const disposalExternalityCost = Math.round(
     unrecycledFraction * material.unrecycledExternalityKrw + disposalCarbonCost
@@ -162,4 +166,32 @@ export function inferMaterialFromOpenFoodFacts(offProduct) {
     return { materialId: 'pet_clear', packagingWeightGrams: 25, matchedLabel: '페트병 추정' };
   }
   return { materialId: 'pp_cup_composite', packagingWeightGrams: 22, matchedLabel: '복합 플라스틱 추정' };
+}
+
+/**
+ * Map Korean FoodSafetyKorea packaging material string (FRMLC_MTRQLT)
+ * into our internal materialId & estimated packaging weight.
+ *
+ * @param {string} rawText - e.g. "폴리프로필렌(PP), 알루미늄호일" or "알루미늄캔"
+ * @returns {{ materialId: string, packagingWeightGrams: number, matchedLabel: string }}
+ */
+export function inferMaterialFromKoreanPackaging(rawText) {
+  const text = String(rawText || '').toLowerCase();
+
+  if (text.includes('멸균') || text.includes('테트라') || (text.includes('종이') && text.includes('알루미늄'))) {
+    return { materialId: 'aseptic_pack', packagingWeightGrams: 13, matchedLabel: '멸균팩 (식약처 포장재질)' };
+  }
+  if (text.includes('알루미늄') && (text.includes('캔') || !text.includes('폴리'))) {
+    return { materialId: 'aluminum_can', packagingWeightGrams: 14, matchedLabel: '알루미늄 캔 (식약처 포장재질)' };
+  }
+  if (text.includes('철') || text.includes('스틸') || text.includes('주석') || text.includes('캔')) {
+    return { materialId: 'steel_can', packagingWeightGrams: 26, matchedLabel: '스틸 캔 (식약처 포장재질)' };
+  }
+  if (text.includes('유리')) {
+    return { materialId: 'glass_bottle', packagingWeightGrams: 210, matchedLabel: '유리병 (식약처 포장재질)' };
+  }
+  if (text.includes('페트') || text.includes('pet') || text.includes('폴리에틸렌테레프탈레이트')) {
+    return { materialId: 'pet_clear', packagingWeightGrams: 25, matchedLabel: '페트병 (식약처 포장재질)' };
+  }
+  return { materialId: 'pp_cup_composite', packagingWeightGrams: 23, matchedLabel: '복합 플라스틱 (식약처 포장재질)' };
 }

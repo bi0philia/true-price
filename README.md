@@ -26,17 +26,23 @@ $$\text{진짜 가격 (True Price)} = \text{판매가} + \text{① 제조·유�
 
 ## 로컬 실행 방법
 
-별도의 빌드 과정 없이 정적 웹 서버로 바로 실행할 수 있습니다.
-
+### 1) 기본 정적 모드 (Open Food Facts + 프리셋)
 ```bash
-# Python 3
 python -m http.server 8080
-
-# 또는 Node.js
-npx serve .
 ```
 
-브라우저에서 `http://localhost:8080` 으로 접속하세요. (모바일에서 카메라 스캔을 테스트하려면 HTTPS 환경 또는 GitHub Pages 배포 URL이 필요합니다.)
+### 2) 한국 공공데이터 API 연동 모드 (식품안전나라 포장재질 + HACCP 상품 사진)
+```bash
+# 1. .env.example 을 .env 로 복사 후 API 키 입력
+cp .env.example .env
+
+# 2. 무의존성 로컬 프록시 서버 실행 (Node.js 18+)
+node server.mjs
+```
+브라우저에서 `http://127.0.0.1:8765` 으로 접속하면 상단에 **식품안전나라 + HACCP 사진 연동됨** 배지가 표시됩니다.
+
+- **식품안전나라 Open API (`C005` 바코드연계 + `I1250` 품목제조보고 포장재질):** https://www.foodsafetykorea.go.kr/apiMain.do
+- **공공데이터포털 HACCP 제품이미지 API:** https://www.data.go.kr (`한국식품안전관리인증원_HACCP 제품이미지 및 포장지표기정보`)
 
 ## 테스트 실행
 

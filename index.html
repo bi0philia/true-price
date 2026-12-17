@@ -15,9 +15,14 @@
   <header class="site-header">
     <div class="container header-inner">
       <div class="brand">
-        <span class="brand-badge">TRUE PRICE KR</span>
+        <div class="brand-badges-row">
+          <span class="brand-badge">TRUE PRICE KR</span>
+          <span id="api-status-badge" class="api-badge" title="로컬 server.mjs에 식품안전나라/HACCP API 키를 설정하면 자동 연결됩니다">
+            <i class="api-dot"></i> Open Food Facts 모드
+          </span>
+        </div>
         <h1>진짜 가격표</h1>
-        <p class="brand-sub">판매가 + 제조 탄소비용 + 재활용·폐기 처리비용</p>
+        <p class="brand-sub">판매가 + 제조 탄소비용 + 2025–2026 EPR·폐기 처리비용</p>
       </div>
       <div class="carbon-control" aria-label="탄소 가격 기준 설정">
         <div class="carbon-control-top">
@@ -205,9 +210,9 @@
           </p>
           <ul>
             <li><strong>제조·운송 탄소배출량:</strong> 재질별 전과정 평가(LCI) 배출계수에 신재/재생 원료 비율과 무게를 반영해 산출합니다.</li>
-            <li><strong>수거·선별·EPR 처리비용:</strong> 한국 생산자책임재활용제도(EPR) 재질별 분담금 단가와 지자체 선별·수거 비용을 반영한 추정치입니다.</li>
-            <li><strong>미재활용 외부비용:</strong> 실질 재활용률 외 나머지 비중의 소각 탄소배출, 매립 및 미세플라스틱·환경오염 사회적 비용을 반영합니다.</li>
-            <li><strong>바코드 외부 조회:</strong> 프리셋에 없는 바코드는 <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts API</a>를 실시간 조회해 포장재 태그를 자동 추정합니다.</li>
+            <li><strong>수거·선별·EPR 처리비용:</strong> <strong>2025–2026 한국포장재재활용사업공제조합(KPRC)·한국환경공단 EPR 공식 분담금 단가</strong>(철캔 94원/kg, 알루미늄캔 149원/kg, 무색 PET 156원/kg, 유색 PET 264원/kg, 복합 플라스틱 385원/kg, 유리병 44원/kg, 멸균팩 669원/kg) 및 재활용의무율, 지자체 선별 비용을 반영합니다.</li>
+            <li><strong>미재활용 외부비용:</strong> 실질 재활용률 외 나머지 비중의 소각 탄소배출, 매립 및 미세플라스틱·환경오염 사회적 비용 추정치를 반영합니다.</li>
+            <li><strong>바코드·상품 사진 조회:</strong> <code>server.mjs</code> + <code>.env</code>에 <strong>식품안전나라(C005/I1250)</strong> 및 <strong>공공데이터포털 HACCP 제품이미지 API</strong> 키를 설정하면 한국 상품의 실제 포장재질과 사진을 자동 조회하며, 미설정 시 <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts API</a>로 폴백됩니다.</li>
           </ul>
         </div>
       </details>
