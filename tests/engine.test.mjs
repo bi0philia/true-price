@@ -17,6 +17,8 @@ test('Composite plastic cup coffee has higher total environmental cost than recy
   assert.ok(cupResult.totalEnvCost > canResult.totalEnvCost, 'Cup coffee should have higher env cost than 55%-recycled aluminum can');
   assert.equal(cupResult.truePrice, cupResult.retailPrice + cupResult.totalEnvCost);
   assert.equal(canResult.truePrice, canResult.retailPrice + canResult.totalEnvCost);
+  assert.equal(cupResult.manufacturerEprCost + cupResult.societyBurdenCost, cupResult.totalEnvCost);
+  assert.ok(cupResult.societyBurdenCost > cupResult.manufacturerEprCost * 5, 'Society bears far more cost than manufacturer EPR');
 });
 
 test('Virgin aluminum can has much higher manufacturing carbon than 85% recycled aluminum can', () => {

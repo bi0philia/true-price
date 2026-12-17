@@ -1,6 +1,11 @@
 import { CARBON_PRICE_PRESETS, MATERIALS, PRESET_PRODUCTS } from './data.js';
-import { calculateTruePrice } from './engine.js';
-import { BarcodeScannerController, checkKoreanProxyHealth, lookupProductByBarcode } from './scanner.js';
+import { calculateTruePrice, inferMaterialFromKoreanPackaging } from './engine.js';
+import {
+  BarcodeScannerController,
+  checkKoreanProxyHealth,
+  lookupProductByBarcode,
+  searchProductsByName,
+} from './scanner.js';
 import { getMaterialIllustrationDataUri } from './visuals.js';
 import { getActiveProxyUrl, setCustomProxyUrl } from './config.js';
 
@@ -134,6 +139,17 @@ function renderReceiptHtml(product, { sourceLabel = '', compact = false } = {}) 
         <span><i class="legend-dot bar-seg-ext"></i>미재활용 외부비용 ${pctExt}%</span>
       </div>
 
+      <div class="burden-callout">
+        <div class="burden-item">
+          <span>제조사 실제 부담 (법정 EPR)</span>
+          <strong class="mono">${fmtKrw(result.manufacturerEprCost)}</strong>
+        </div>
+        <div class="burden-item society">
+          <span>세금·시민·환경 떠넘김 비용</span>
+          <strong class="mono">${fmtKrw(result.societyBurdenCost)} (${result.manufacturerEprCost > 0 ? Math.round(result.societyBurdenCost / result.manufacturerEprCost) : result.societyBurdenCost}배)</strong>
+        </div>
+      </div>
+
       <div class="receipt-metrics">
         <div class="metric-box">
           <span>총 탄소발자국</span>
@@ -144,8 +160,8 @@ function renderReceiptHtml(product, { sourceLabel = '', compact = false } = {}) 
           <strong class="mono">${result.effectiveRecyclingRatePct}%</strong>
         </div>
         <div class="metric-box">
-          <span>포장재 무게</span>
-          <strong class="mono">${result.weightGrams}g</strong>
+          <span>연 1,000만 개 소비 시</span>
+          <strong class="mono">${(result.annual10MUnitsCostKrw / 100000000).toFixed(1)}억 원</strong>
         </div>
       </div>
 
@@ -263,14 +279,10 @@ function initCompareControls() {
   leftSelect.value = state.compareLeft.id;
   rightSelect.value = state.compareRight.id;
 
-  const leftSlider = document.getElementById('compare-recycled-left');
-  const rightSlider = document.getElementById('compare-recycled-right');
-
   leftSelect.addEventListener('change', () => {
     const found = PRESET_PRODUCTS.find((p) => p.id === leftSelect.value);
     if (found) {
       state.compareLeft = { ...found };
-      leftSlider.value = Math.round(found.recycledRatio * 100);
       renderCompare();
     }
   });
@@ -279,19 +291,22 @@ function initCompareControls() {
     const found = PRESET_PRODUCTS.find((p) => p.id === rightSelect.value);
     if (found) {
       state.compareRight = { ...found };
-      rightSlider.value = Math.round(found.recycledRatio * 100);
       renderCompare();
     }
   });
 
-  leftSlider.addEventListener('input', () => {
-    state.compareLeft.recycledRatio = Number(leftSlider.value) / 100;
-    renderCompare();
-  });
-
-  rightSlider.addEventListener('input', () => {
-    state.compareRight.recycledRatio = Number(rightSlider.value) / 100;
-    renderCompare();
+  document.querySelectorAll('.matchup-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const left = PRESET_PRODUCTS.find((p) => p.id === btn.dataset.left);
+      const right = PRESET_PRODUCTS.find((p) => p.id === btn.dataset.right);
+      if (left && right) {
+        state.compareLeft = { ...left };
+        state.compareRight = { ...right };
+        leftSelect.value = left.id;
+        rightSelect.value = right.id;
+        renderCompare();
+      }
+    });
   });
 }
 
@@ -299,20 +314,67 @@ function renderCompare() {
   const leftRes = calculateTruePrice(state.compareLeft, { carbonPricePerTonKrw: state.carbonPricePerTonKrw });
   const rightRes = calculateTruePrice(state.compareRight, { carbonPricePerTonKrw: state.carbonPricePerTonKrw });
 
-  document.getElementById('compare-recycled-left-val').textContent = `${Math.round(state.compareLeft.recycledRatio * 100)}%`;
-  document.getElementById('compare-recycled-right-val').textContent = `${Math.round(state.compareRight.recycledRatio * 100)}%`;
-
   document.getElementById('compare-receipt-left').innerHTML = renderReceiptHtml(state.compareLeft, { compact: true });
   document.getElementById('compare-receipt-right').innerHTML = renderReceiptHtml(state.compareRight, { compact: true });
 
   const diff = Math.abs(leftRes.totalEnvCost - rightRes.totalEnvCost);
+  const annualDiffEok = ((diff * 10_000_000) / 100_000_000).toFixed(1);
   const verdictEl = document.getElementById('compare-verdict');
   if (diff === 0) {
     verdictEl.textContent = '두 상품의 숨은 환경 비용이 동일합니다.';
   } else {
     const greener = leftRes.totalEnvCost < rightRes.totalEnvCost ? state.compareLeft.name : state.compareRight.name;
-    verdictEl.textContent = `🌱 환경 비용 기준 '${greener}' 선택 시 개당 ${fmtKrw(diff)}의 환경 부담을 줄일 수 있습니다.`;
+    verdictEl.innerHTML = `🌱 <strong>${escapeHtml(greener)}</strong> 선택 시 개당 <strong>${fmtKrw(diff)}</strong> 절감 (연 1,000만 개 기준 <strong>${annualDiffEok}억 원</strong> 사회적 비용 격차)`;
   }
+}
+
+// --- Tab 3: Packaging Ranking Insights ---
+function renderPackagingRanking() {
+  const container = document.getElementById('packaging-ranking-table');
+  if (!container) return;
+
+  const ranked = PRESET_PRODUCTS.map((p) => ({
+    product: p,
+    result: calculateTruePrice(p, { carbonPricePerTonKrw: state.carbonPricePerTonKrw }),
+  })).sort((a, b) => a.result.totalEnvCost - b.result.totalEnvCost);
+
+  const rowsHtml = ranked
+    .map(({ product, result }, idx) => {
+      const rankClass = idx === 0 ? 'rank-1' : idx === ranked.length - 1 ? 'rank-last' : '';
+      const annualEok = (result.annual10MUnitsCostKrw / 100_000_000).toFixed(1);
+      return `
+        <tr>
+          <td><span class="rank-num ${rankClass}">${idx + 1}</span></td>
+          <td>
+            <strong>${escapeHtml(result.material.shortName)}</strong>
+            <div class="receipt-row-sub">예: ${escapeHtml(product.name)}</div>
+          </td>
+          <td><span class="grade-badge grade-${result.recyclabilityGrade}">${result.recyclabilityGrade}</span></td>
+          <td class="mono">${result.effectiveRecyclingRatePct}%</td>
+          <td class="mono">${fmtKrw(result.manufacturerEprCost)}</td>
+          <td class="mono"><strong>${fmtKrw(result.totalEnvCost)}</strong></td>
+          <td class="mono">${annualEok}억 원</td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  container.innerHTML = `
+    <table class="ranking-table">
+      <thead>
+        <tr>
+          <th>순위</th>
+          <th>포장재 유형 (대표 상품)</th>
+          <th>재활용 등급</th>
+          <th>실질 재활용률</th>
+          <th>기업 EPR 부담</th>
+          <th>총 숨은 환경비용</th>
+          <th>연 1,000만 개 비용</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  `;
 }
 
 // --- Tab 3: Custom Calculator ---
@@ -364,6 +426,7 @@ function renderAll() {
   renderCarbonPresets();
   renderScanResult();
   renderCompare();
+  renderPackagingRanking();
   renderCalculatorResult();
 }
 
@@ -432,6 +495,95 @@ function init() {
     e.preventDefault();
     const val = document.getElementById('manual-barcode-input').value;
     handleBarcodeLookup(val);
+  });
+
+  // Live Korean product name search
+  const searchForm = document.getElementById('product-search-form');
+  const searchInput = document.getElementById('product-search-input');
+  const searchBox = document.getElementById('live-search-results');
+
+  searchForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = searchInput.value.trim();
+    if (!q) return;
+    setScannerStatus(`'${q}' 실시간 상품 검색 중...`);
+    searchBox.classList.remove('hidden');
+    searchBox.innerHTML = `<div class="search-results-header"><span>검색 중...</span></div>`;
+
+    const { results, source } = await searchProductsByName(q, {
+      proxyBaseUrl: getActiveProxyUrl(),
+    });
+
+    if (!results.length) {
+      searchBox.innerHTML = `<div class="search-results-header"><span>'${escapeHtml(q)}' 검색 결과가 없습니다.</span></div>`;
+      setScannerStatus(`'${q}' 검색 결과가 없습니다.`, true);
+      return;
+    }
+
+    setScannerStatus(`'${q}' 검색 결과 ${results.length}건 (${source === 'korean_public_api' ? 'HACCP 공공데이터' : '프리셋'})`);
+    searchBox.innerHTML = `
+      <div class="search-results-header">
+        <span>검색 결과 (${results.length}건) — 클릭하면 진짜 가격을 계산합니다</span>
+        <button id="btn-close-search" class="pill-btn" type="button">닫기</button>
+      </div>
+      <div class="search-results-list">
+        ${results
+          .map((item, idx) => {
+            const thumb = item.imageUrl || getMaterialIllustrationDataUri('pp_cup_composite');
+            return `
+              <button class="sample-chip search-hit" data-idx="${idx}" type="button">
+                <img class="sample-chip-thumb" src="${escapeHtml(thumb)}" alt="" />
+                <span class="sample-chip-body">
+                  <span class="sample-chip-title">${escapeHtml(item.name)} ${item.capacity ? `(${escapeHtml(item.capacity)})` : ''}</span>
+                  <span class="sample-chip-meta">
+                    <span>${escapeHtml(item.brand)} · ${escapeHtml(item.category)}</span>
+                    <span class="mono">${escapeHtml(item.barcode || '바코드 미등록')}</span>
+                  </span>
+                </span>
+              </button>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+
+    document.getElementById('btn-close-search')?.addEventListener('click', () => {
+      searchBox.classList.add('hidden');
+    });
+
+    searchBox.querySelectorAll('.search-hit').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const picked = results[Number(btn.dataset.idx)];
+        if (!picked) return;
+        if (picked.barcode) {
+          await handleBarcodeLookup(picked.barcode);
+          if (state.scannedProduct && !state.scannedProduct.imageUrl && picked.imageUrl) {
+            state.scannedProduct.imageUrl = picked.imageUrl;
+            renderScanResult();
+          }
+        } else {
+          const inferred = inferMaterialFromKoreanPackaging(`${picked.name} ${picked.category}`);
+          const mat = MATERIALS[inferred.materialId];
+          state.scannedProduct = {
+            id: `search-${Date.now()}`,
+            barcode: '',
+            name: picked.capacity ? `${picked.name} (${picked.capacity})` : picked.name,
+            brand: picked.brand,
+            category: picked.category,
+            retailPrice: 2000,
+            priceIsEstimated: true,
+            materialId: inferred.materialId,
+            packagingWeightGrams: inferred.packagingWeightGrams,
+            recycledRatio: mat.defaultRecycledRatio,
+            imageUrl: picked.imageUrl,
+            components: [inferred.matchedLabel],
+          };
+          state.scannedSource = 'korean_public_api';
+          setScannerStatus(`HACCP 상품 선택 완료: ${picked.name}`);
+          renderScanResult();
+        }
+      });
+    });
   });
 
   renderSampleBarcodes();

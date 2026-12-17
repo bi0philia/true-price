@@ -61,6 +61,7 @@ export function calculateTruePrice(product, options = {}) {
     (material.eprObligationRate ?? 1) *
     (material.eprSurchargeMultiplier ?? 1);
 
+  const manufacturerEprCost = Math.round(eprStatutoryFee);
   const eprAndCollectionCost = Math.round(eprStatutoryFee + material.unitCollectionKrw);
 
   const disposalExternalityCost = Math.round(
@@ -68,6 +69,7 @@ export function calculateTruePrice(product, options = {}) {
   );
 
   const totalEnvCost = manufacturingCarbonCost + eprAndCollectionCost + disposalExternalityCost;
+  const societyBurdenCost = Math.max(0, totalEnvCost - manufacturerEprCost);
   const truePrice = retailPrice + totalEnvCost;
   const envCostRatio = retailPrice > 0 ? Number(((totalEnvCost / retailPrice) * 100).toFixed(1)) : 0;
 
@@ -90,9 +92,12 @@ export function calculateTruePrice(product, options = {}) {
     disposalCarbonGrams: Math.round(disposalCarbonKg * 1000),
     totalCarbonGrams: Math.round(totalCarbonKg * 1000),
     manufacturingCarbonCost,
+    manufacturerEprCost,
+    societyBurdenCost,
     eprAndCollectionCost,
     disposalExternalityCost,
     totalEnvCost,
+    annual10MUnitsCostKrw: totalEnvCost * 10_000_000,
     truePrice,
     envCostRatio,
     recyclabilityGrade: material.grade,

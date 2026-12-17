@@ -42,10 +42,13 @@
   <nav class="tab-nav" aria-label="주요 기능 메뉴">
     <div class="container tab-nav-inner">
       <button class="tab-btn active" data-tab="scan" type="button">
-        <span class="tab-icon">📷</span> 바코드 스캔
+        <span class="tab-icon">📷</span> 바코드 · 상품 검색
       </button>
       <button class="tab-btn" data-tab="compare" type="button">
         <span class="tab-icon">⚖️</span> 제품 맞대결 비교
+      </button>
+      <button class="tab-btn" data-tab="insights" type="button">
+        <span class="tab-icon">📖</span> 포장재 진실 · 왜 만들었나
       </button>
       <button class="tab-btn" data-tab="calculator" type="button">
         <span class="tab-icon">🧮</span> 직접 계산기
@@ -87,16 +90,27 @@
               id="manual-barcode-input"
               type="text"
               inputmode="numeric"
-              placeholder="바코드 숫자 직접 입력 (예: 8801121760123)"
+              placeholder="바코드 숫자 직접 입력 (예: 8801056020026)"
               autocomplete="off"
             />
-            <button class="btn btn-dark" type="submit">조회</button>
+            <button class="btn btn-dark" type="submit">바코드 조회</button>
           </form>
+
+          <form id="product-search-form" class="manual-form search-form">
+            <input
+              id="product-search-input"
+              type="text"
+              placeholder="또는 한국 상품명 실시간 검색 (예: 바리스타, 코카콜라, 칸타타, 두유)"
+              autocomplete="off"
+            />
+            <button class="btn btn-primary" type="submit">상품 검색</button>
+          </form>
+          <div id="live-search-results" class="search-results hidden"></div>
 
           <div class="sample-section">
             <div class="sample-header">
-              <span>빠른 샘플 스캔 (편의점 대표 상품)</span>
-              <span class="hint">클릭 즉시 스캔 결과 반영</span>
+              <span>포장재별 대표 상품 7종 (클릭 즉시 비교)</span>
+              <span class="hint">HACCP 실제 상품 · 사진</span>
             </div>
             <div id="sample-barcode-list" class="sample-grid"></div>
           </div>
@@ -112,8 +126,13 @@
     <section id="tab-compare" class="tab-panel">
       <div class="compare-intro panel-card">
         <div>
-          <h2>같은 편의점 커피, 용기만 다르면 ‘진짜 가격’은?</h2>
-          <p>플라스틱 컵과 캔, 페트병, 유리병의 환경 비용을 나란히 비교하고 <strong>재생 원료 비율(%)</strong>을 조절해 반전 효과를 확인해 보세요.</p>
+          <h2>같은 품목인데 포장재만 다르면, 누가 비용을 떠안을까?</h2>
+          <p>제조사가 실제로 내는 법정 EPR 비용과 세금·시민·환경에 떠넘겨지는 숨은 비용을 나란히 비교해 보세요.</p>
+          <div class="quick-matchups">
+            <button class="pill-btn matchup-btn" data-left="cup-coffee-250" data-right="al-can-coffee-240" type="button">☕ 커피 Best vs Worst (컵커피 vs 캔커피)</button>
+            <button class="pill-btn matchup-btn" data-left="glass-coffee-275" data-right="pet-clear-coffee-500" type="button">🧴 일회용 유리병 vs 투명 PET</button>
+            <button class="pill-btn matchup-btn" data-left="aseptic-latte-200" data-right="steel-can-coffee-175" type="button">🧃 멸균팩 vs 스틸 캔</button>
+          </div>
         </div>
         <div id="compare-verdict" class="verdict-banner"></div>
       </div>
@@ -123,13 +142,6 @@
           <div class="slot-controls">
             <label class="field-label" for="compare-select-left">상품 A 선택</label>
             <select id="compare-select-left" class="select-input"></select>
-            <div class="inline-slider">
-              <div class="slider-label-row">
-                <span>재생 원료 비율</span>
-                <strong id="compare-recycled-left-val" class="mono">5%</strong>
-              </div>
-              <input id="compare-recycled-left" type="range" min="0" max="100" step="5" value="5" />
-            </div>
           </div>
           <div id="compare-receipt-left"></div>
         </div>
@@ -138,16 +150,43 @@
           <div class="slot-controls">
             <label class="field-label" for="compare-select-right">상품 B 선택</label>
             <select id="compare-select-right" class="select-input"></select>
-            <div class="inline-slider">
-              <div class="slider-label-row">
-                <span>재생 원료 비율</span>
-                <strong id="compare-recycled-right-val" class="mono">55%</strong>
-              </div>
-              <input id="compare-recycled-right" type="range" min="0" max="100" step="5" value="55" />
-            </div>
           </div>
           <div id="compare-receipt-right"></div>
         </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: INSIGHTS & MANIFESTO -->
+    <section id="tab-insights" class="tab-panel">
+      <div class="panel-card manifesto-card">
+        <span class="brand-badge">WHY TRUE PRICE?</span>
+        <h2>분리배출은 국민에게 떠넘기면서, 기업은 왜 포장을 안 바꿀까?</h2>
+        <p class="manifesto-lead">
+          매년 분리배출 규정은 더 까다로워집니다. “라벨 떼세요, 씻어서 말리세요, 은박 리드지 떼세요, 멸균팩은 따로 모으세요.”
+          그런데 정작 <strong>기업이 복합 플라스틱 컵커피 1개를 팔 때 내는 법정 재활용 분담금(EPR)은 고작 ~10원</strong>에 불과합니다.
+        </p>
+        <div class="manifesto-grid">
+          <div class="manifesto-box">
+            <strong>1. 개당 몇 백 원? 1,000만 개면 수십억 원</strong>
+            <p>컵 1개의 무게는 24g뿐이라 기업 부담 EPR이 10원 남짓이지만, 지자체 선별·소각·탄소·미세플라스틱 비용은 사회 전체가 떠안습니다. 연 1,000만 개 소비 시 포장재 선택만으로 <strong>10억 원 이상</strong>의 사회적 비용 차이가 벌어집니다.</p>
+          </div>
+          <div class="manifesto-box">
+            <strong>2. “아무도 비용을 안 내니” 기업은 안 바꾼다</strong>
+            <p>재활용 어려운 복합 재질을 써도 판매가에는 그 비용이 보이지 않습니다. 소비자가 환경 처리 비용이 반영된 <strong>진짜 가격</strong>을 보고 선택해야 기업이 단일 재질·고재활용 포장으로 바꿀 유인이 생깁니다.</p>
+          </div>
+          <div class="manifesto-box warning">
+            <strong>3. ‘친환경 생분해 플라스틱(PLA 등)’의 함정</strong>
+            <p>생분해 플라스틱은 58℃ 이상의 산업용 퇴비화 시설에서만 썩는데 한국엔 전용 수거·퇴비화 인프라가 거의 없습니다. 일반 플라스틱과 섞이면 오히려 재활용 품질을 망치고 대부분 소각됩니다. <strong>“썩는 플라스틱”보다 “확실히 재활용되는 단일 재질”</strong>이 훨씬 중요합니다.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card ranking-card">
+        <div class="card-header">
+          <h2>같은 음료(200~500ml) 포장재별 친환경 성적표</h2>
+          <p>현재 설정된 탄소 가격 기준에 따라 숨은 환경 비용이 적은 순서대로 자동 정렬됩니다.</p>
+        </div>
+        <div id="packaging-ranking-table" class="ranking-table-wrap"></div>
       </div>
     </section>
 

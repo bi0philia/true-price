@@ -139,6 +139,48 @@ async function lookupKoreanPublicApis(barcode, env) {
   };
 }
 
+async function searchKoreanProducts(query, env) {
+  const dataGoKrKey = (env.DATA_GO_KR_API_KEY || '').trim();
+  if (!dataGoKrKey || !query) return { results: [] };
+
+  const keyParam = dataGoKrKey.includes('%') ? dataGoKrKey : encodeURIComponent(dataGoKrKey);
+  const url = `https://apis.data.go.kr/B553748/CertImgListServiceV3/getCertImgListServiceV3?serviceKey=${keyParam}&ServiceKey=${keyParam}&returnType=json&pageNo=1&numOfRows=12&prdlstNm=${encodeURIComponent(query)}`;
+  const haccp = await fetchJsonWithTimeout(url, 6000);
+  const body = haccp?.response?.body || haccp?.body;
+  const rawItems = body?.items;
+  const list = Array.isArray(rawItems) ? rawItems : rawItems?.item ? [rawItems.item] : [];
+
+  const seen = new Set();
+  const results = [];
+  for (const entry of list) {
+    const it = entry?.item || entry;
+    if (!it?.prdlstNm) continue;
+    const key = `${it.prdlstNm}|${it.barcode || ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    let img = it.imgurl1 || it.imgUrl1 || it.imgurl2 || it.metaImg || null;
+    if (img && img.startsWith('http://')) {
+      img = img.replace(/^http:\/\//, 'https://');
+    }
+    const cleanBarcode = /^\d{8,14}$/.test(String(it.barcode || '').trim())
+      ? String(it.barcode).trim()
+      : '';
+
+    results.push({
+      barcode: cleanBarcode,
+      reportNo: it.prdlstReportNo || '',
+      name: it.prdlstNm,
+      brand: (it.manufacture || '').split(/[\s,_(-]/)[0] || '국내 제조사',
+      category: it.prdkind || '가공식품',
+      capacity: it.capacity && it.capacity !== '알수없음' ? it.capacity : '',
+      imageUrl: img,
+    });
+  }
+
+  return { results };
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -154,6 +196,13 @@ export default {
         foodsafetyConfigured: Boolean((env.FOODSAFETY_API_KEY || '').trim()),
         haccpConfigured: Boolean((env.DATA_GO_KR_API_KEY || '').trim()),
       });
+    }
+
+    if (url.pathname === '/api/search') {
+      const q = (url.searchParams.get('q') || '').trim();
+      if (!q) return jsonResponse({ results: [] }, 200);
+      const data = await searchKoreanProducts(q, env);
+      return jsonResponse(data, 200);
     }
 
     if (url.pathname.startsWith('/api/product/')) {

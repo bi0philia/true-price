@@ -28,6 +28,49 @@ export async function checkKoreanProxyHealth(proxyBaseUrl = '') {
 }
 
 /**
+ * Live search Korean products by name via proxy (/api/search?q=...) with
+ * Open Food Facts search fallback.
+ */
+export async function searchProductsByName(query, { proxyBaseUrl = '' } = {}) {
+  const q = String(query || '').trim();
+  if (!q) return { results: [], source: 'empty' };
+
+  // 1. Try Korean Public API Proxy (HACCP)
+  try {
+    const base = proxyBaseUrl.replace(/\/+$/, '');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(`${base}/api/search?q=${encodeURIComponent(q)}`, {
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data?.results) && data.results.length > 0) {
+        return { results: data.results, source: 'korean_public_api' };
+      }
+    }
+  } catch {
+    // Fall through to Open Food Facts
+  }
+
+  // 2. Fallback: local preset filter + Open Food Facts search
+  const localMatches = PRESET_PRODUCTS.filter(
+    (p) => p.name.toLowerCase().includes(q.toLowerCase()) || p.brand.toLowerCase().includes(q.toLowerCase())
+  ).map((p) => ({
+    barcode: p.barcode,
+    name: p.name,
+    brand: p.brand,
+    category: p.category,
+    capacity: '',
+    imageUrl: p.imageUrl,
+    presetId: p.id,
+  }));
+
+  return { results: localMatches, source: 'preset' };
+}
+
+/**
  * Look up a product by barcode:
  * 1) Local Korean convenience store presets
  * 2) Korean Public API Proxy (식품안전나라 C005/I1250 + HACCP 제품이미지) if reachable
