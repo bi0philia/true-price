@@ -16,10 +16,15 @@
     <div class="container header-inner">
       <div class="brand">
         <div class="brand-badges-row">
-          <span class="brand-badge">TRUE PRICE KR</span>
-          <span id="api-status-badge" class="api-badge" title="로컬 server.mjs에 식품안전나라/HACCP API 키를 설정하면 자동 연결됩니다">
+          <span class="brand-badge">TRUE PRICE</span>
+          <button
+            id="api-status-badge"
+            class="api-badge"
+            type="button"
+            title="클릭하여 Cloudflare Worker 공공데이터 프록시 URL을 설정할 수 있습니다"
+          >
             <i class="api-dot"></i> Open Food Facts 모드
-          </span>
+          </button>
         </div>
         <h1>진짜 가격표</h1>
         <p class="brand-sub">판매가 + 제조 탄소비용 + 2025–2026 EPR·폐기 처리비용</p>
@@ -221,9 +226,30 @@
 
   <footer class="site-footer">
     <div class="container">
-      True Price KR Prototype · 교육 및 친환경 소비 인식 실험용 오픈소스 프로토타입
+      True Price Open Source Prototype (MIT) · <a href="https://github.com/bi0philia/true-price" target="_blank" rel="noopener">GitHub</a>
     </div>
   </footer>
+
+  <dialog id="proxy-dialog" class="proxy-dialog">
+    <form id="proxy-form" method="dialog" class="proxy-dialog-body">
+      <h3>공공데이터 프록시 설정 (Cloudflare Worker)</h3>
+      <p>
+        <code>worker/</code> 폴더를 Cloudflare Workers에 배포한 URL을 입력하면
+        GitHub Pages에서도 식품안전나라 포장재질·HACCP 상품 사진을 바로 조회할 수 있습니다.
+      </p>
+      <label class="field-label" for="proxy-url-input">Worker 프록시 URL (비워두면 기본/로컬 모드)</label>
+      <input
+        id="proxy-url-input"
+        type="text"
+        placeholder="https://true-price-proxy.your-name.workers.dev"
+        autocomplete="off"
+      />
+      <div class="proxy-dialog-actions">
+        <button id="btn-proxy-cancel" class="btn btn-outline" type="button">닫기</button>
+        <button class="btn btn-primary" type="submit">저장 및 연결 확인</button>
+      </div>
+    </form>
+  </dialog>
 
   <script type="module" src="src/app.js"></script>
 </body>

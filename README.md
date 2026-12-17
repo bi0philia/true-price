@@ -1,6 +1,8 @@
-# True Price KR (진짜 가격표)
+# True Price (진짜 가격표)
 
-> 공산품을 구매할 때 **판매가 + 제조·가공 탄소비용 + 재활용·폐기 처리비용**을 합산한 **‘진짜 가격(True Price)’**을 바코드 스캔과 비교 시뮬레이터로 확인하는 웹 앱 프로토타입입니다.
+> 공산품을 구매할 때 **판매가 + 제조·가공 탄소비용 + 재활용·폐기 처리비용**을 합산한 **‘진짜 가격(True Price)’**을 바코드 스캔과 비교 시뮬레이터로 확인하는 오픈소스 웹 앱입니다.
+
+**Live Demo:** https://bi0philia.github.io/true-price/
 
 ## 주요 기능
 
@@ -44,6 +46,20 @@ node server.mjs
 - **식품안전나라 Open API (`C005` 바코드연계 + `I1250` 품목제조보고 포장재질):** https://www.foodsafetykorea.go.kr/apiMain.do
 - **공공데이터포털 HACCP 제품이미지 API:** https://www.data.go.kr (`한국식품안전관리인증원_HACCP 제품이미지 및 포장지표기정보`)
 
+### 3) GitHub Pages에서 공공데이터 연동 (Cloudflare Workers 무료 배포)
+GitHub Pages는 정적 사이트이므로 API 키를 안전하게 보관하려면 `worker/`를 **Cloudflare Workers(무료 하루 10만 회)**에 배포해 연결합니다.
+
+```bash
+cd worker
+npx wrangler login
+npx wrangler deploy
+npx wrangler secret put FOODSAFETY_API_KEY
+npx wrangler secret put DATA_GO_KR_API_KEY
+```
+배포된 Worker URL(`https://true-price-proxy.<your-subdomain>.workers.dev`)을:
+- `src/config.js`의 `DEFAULT_PROXY_URL`에 넣어 커밋하거나,
+- 웹 앱 상단의 **Open Food Facts 모드 (프록시 설정)** 배지를 클릭해 바로 입력·저장할 수 있습니다.
+
 ## 테스트 실행
 
 ```bash
@@ -63,6 +79,6 @@ true-price-kr/
 │   └── app.js              # UI 상태 관리 및 렌더링
 ├── tests/
 │   └── engine.test.mjs     # 계산 엔진 단위 테스트
-└── .github/workflows/
-    └── pages.yml           # GitHub Pages 자동 배포 워크플로우
-```
+## 라이선스
+
+[MIT License](./LICENSE) — 자유롭게 포크, 기여, 국가별 EPR/LCI 데이터 확장이 가능합니다.

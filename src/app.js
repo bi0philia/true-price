@@ -2,6 +2,7 @@ import { CARBON_PRICE_PRESETS, MATERIALS, PRESET_PRODUCTS } from './data.js';
 import { calculateTruePrice } from './engine.js';
 import { BarcodeScannerController, checkKoreanProxyHealth, lookupProductByBarcode } from './scanner.js';
 import { getMaterialIllustrationDataUri } from './visuals.js';
+import { getActiveProxyUrl, setCustomProxyUrl } from './config.js';
 
 const state = {
   activeTab: 'scan',
@@ -224,7 +225,9 @@ async function handleBarcodeLookup(code) {
   document.getElementById('manual-barcode-input').value = trimmed;
   setScannerStatus(`바코드 ${trimmed} 조회 중...`);
 
-  const lookup = await lookupProductByBarcode(trimmed);
+  const lookup = await lookupProductByBarcode(trimmed, {
+    proxyBaseUrl: getActiveProxyUrl(),
+  });
   if (lookup.found) {
     state.scannedProduct = lookup.product;
     state.scannedSource = lookup.source;
@@ -436,18 +439,45 @@ function init() {
   initCalculatorControls();
   renderAll();
 
-  // Detect local/proxy Korean Public API availability
-  checkKoreanProxyHealth().then((health) => {
+  const refreshProxyStatus = async () => {
     const badge = document.getElementById('api-status-badge');
     if (!badge) return;
+    const proxyBaseUrl = getActiveProxyUrl();
+    const health = await checkKoreanProxyHealth(proxyBaseUrl);
     if (health.reachable && (health.foodsafetyConfigured || health.haccpConfigured)) {
       const parts = [];
       if (health.foodsafetyConfigured) parts.push('식품안전나라');
       if (health.haccpConfigured) parts.push('HACCP 사진');
       badge.classList.add('connected');
       badge.innerHTML = `<i class="api-dot"></i> ${parts.join(' + ')} 연동됨`;
+    } else {
+      badge.classList.remove('connected');
+      badge.innerHTML = `<i class="api-dot"></i> Open Food Facts 모드 (프록시 설정)`;
     }
-  });
+  };
+
+  // Proxy settings dialog
+  const badgeBtn = document.getElementById('api-status-badge');
+  const proxyDialog = document.getElementById('proxy-dialog');
+  const proxyInput = document.getElementById('proxy-url-input');
+  const proxyForm = document.getElementById('proxy-form');
+  const proxyCancel = document.getElementById('btn-proxy-cancel');
+
+  if (badgeBtn && proxyDialog) {
+    badgeBtn.addEventListener('click', () => {
+      proxyInput.value = getActiveProxyUrl();
+      proxyDialog.showModal();
+    });
+    proxyCancel.addEventListener('click', () => proxyDialog.close());
+    proxyForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setCustomProxyUrl(proxyInput.value);
+      proxyDialog.close();
+      await refreshProxyStatus();
+    });
+  }
+
+  refreshProxyStatus();
 }
 
 document.addEventListener('DOMContentLoaded', init);
