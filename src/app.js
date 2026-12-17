@@ -1,4 +1,4 @@
-import { CARBON_PRICE_PRESETS, MATERIALS, PRESET_PRODUCTS } from './data.js';
+import { CARBON_PRICE_PRESETS, MATERIALS, PRESET_PRODUCTS, PRODUCT_CATEGORIES } from './data.js';
 import { calculateTruePrice, inferMaterialFromKoreanPackaging } from './engine.js';
 import {
   BarcodeScannerController,
@@ -11,6 +11,7 @@ import { getActiveProxyUrl, setCustomProxyUrl } from './config.js';
 
 const state = {
   activeTab: 'scan',
+  activeCategory: '전체',
   carbonPricePerTonKrw: 260000,
   scannedProduct: { ...PRESET_PRODUCTS[0] },
   scannedSource: 'preset',
@@ -194,9 +195,35 @@ function renderCarbonPresets() {
 }
 
 // --- Tab 1: Scan ---
+function renderCategoryFilters() {
+  const bar = document.getElementById('category-filter-bar');
+  if (!bar) return;
+  bar.innerHTML = PRODUCT_CATEGORIES.map((cat) => {
+    const count =
+      cat === '전체'
+        ? PRESET_PRODUCTS.length
+        : PRESET_PRODUCTS.filter((p) => p.category === cat).length;
+    const active = state.activeCategory === cat ? 'active' : '';
+    return `<button class="pill-btn ${active}" data-cat="${escapeHtml(cat)}" type="button">${escapeHtml(cat)} (${count})</button>`;
+  }).join('');
+
+  bar.querySelectorAll('.pill-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.activeCategory = btn.dataset.cat;
+      renderCategoryFilters();
+      renderSampleBarcodes();
+    });
+  });
+}
+
 function renderSampleBarcodes() {
   const list = document.getElementById('sample-barcode-list');
-  list.innerHTML = PRESET_PRODUCTS.map((p) => {
+  const filtered =
+    state.activeCategory === '전체'
+      ? PRESET_PRODUCTS
+      : PRESET_PRODUCTS.filter((p) => p.category === state.activeCategory);
+
+  list.innerHTML = filtered.map((p) => {
     const thumb = p.imageUrl || getMaterialIllustrationDataUri(p.materialId);
     return `
       <button class="sample-chip" data-barcode="${p.barcode}" type="button">
@@ -204,7 +231,7 @@ function renderSampleBarcodes() {
         <span class="sample-chip-body">
           <span class="sample-chip-title">${escapeHtml(p.name)}</span>
           <span class="sample-chip-meta">
-            <span class="mono">${p.barcode}</span>
+            <span>${escapeHtml(p.brand)} · ${escapeHtml(MATERIALS[p.materialId].shortName)}</span>
             <span>${fmtKrw(p.retailPrice)}</span>
           </span>
         </span>
@@ -333,7 +360,17 @@ function renderPackagingRanking() {
   const container = document.getElementById('packaging-ranking-table');
   if (!container) return;
 
-  const ranked = PRESET_PRODUCTS.map((p) => ({
+  // Pick 1 representative product per distinct packaging material
+  const seenMaterials = new Set();
+  const reps = [];
+  for (const p of PRESET_PRODUCTS) {
+    if (!seenMaterials.has(p.materialId)) {
+      seenMaterials.add(p.materialId);
+      reps.push(p);
+    }
+  }
+
+  const ranked = reps.map((p) => ({
     product: p,
     result: calculateTruePrice(p, { carbonPricePerTonKrw: state.carbonPricePerTonKrw }),
   })).sort((a, b) => a.result.totalEnvCost - b.result.totalEnvCost);
@@ -586,6 +623,7 @@ function init() {
     });
   });
 
+  renderCategoryFilters();
   renderSampleBarcodes();
   initCompareControls();
   initCalculatorControls();

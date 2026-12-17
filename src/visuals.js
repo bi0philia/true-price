@@ -66,6 +66,20 @@ const SVG_TEMPLATES = {
       <rect x="30" y="36" width="20" height="14" rx="2" fill="#FFFFFF"/>
       <circle cx="40" cy="43" r="4" fill="#9A3412"/>
     </svg>`,
+  composite_film_pouch: `
+    <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="80" height="80" rx="16" fill="#FDF2F8"/>
+      <path d="M22 18H58L55 62H25L22 18Z" fill="#EC4899" fill-opacity="0.2" stroke="#BE185D" stroke-width="2"/>
+      <path d="M22 23H58M25 57H55" stroke="#BE185D" stroke-width="1.5" stroke-dasharray="3 2"/>
+      <rect x="30" y="33" width="20" height="14" rx="3" fill="#FFFFFF" stroke="#BE185D" stroke-width="1.5"/>
+    </svg>`,
+  pp_food_tray: `
+    <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="80" height="80" rx="16" fill="#FEF2F2"/>
+      <ellipse cx="40" cy="30" rx="22" ry="7" fill="#FFFFFF" stroke="#B91C1C" stroke-width="2"/>
+      <path d="M18 30L23 56C24 60 31 63 40 63C49 63 56 60 57 56L62 30" fill="#FCA5A5" stroke="#B91C1C" stroke-width="2"/>
+      <path d="M26 44H54" stroke="#B91C1C" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`,
 };
 
 /**
